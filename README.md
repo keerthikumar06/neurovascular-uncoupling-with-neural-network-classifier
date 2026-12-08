@@ -29,7 +29,7 @@ There are 32 locally mapped subjects (25 left-sided, 7 right-sided). Treat this 
 4. Make paired tumor-side/contralateral feature comparisons.
 5. Train and evaluate patient-grouped models, reporting uncertainty and the small, imbalanced sample.
 
-In MATLAB, set the Current Folder to this project and run `spm_startup`, `prepare_rs001_inputs`, and `inspect_registration_inputs`. Then run `realign_rs001` to motion-correct the first resting run and create a motion plot. Preparation and realignment use working copies under the ignored `work/` folder, leaving the source dataset unchanged. The Harvard-Oxford atlas is distributed by FSL; local atlas files and working images are excluded from Git.
+In MATLAB, set the Current Folder to this project and run `spm_startup`, `prepare_rs001_inputs`, and `inspect_registration_inputs`. Then run `realign_rs001` to motion-correct the first resting run and create a motion plot. Next, `register_rs001_atlas` segments the T1, maps the atlas into native anatomy, aligns the EPI, and opens a candidate-ROI overlay for manual review. These scripts use working copies under the ignored `work/` folder, leaving the source dataset unchanged. The Harvard-Oxford atlas is distributed by FSL; local atlas files and working images are excluded from Git.
 
 ## Feature table for the starter classifier
 

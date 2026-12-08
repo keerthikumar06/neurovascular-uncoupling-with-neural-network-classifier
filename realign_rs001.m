@@ -1,5 +1,5 @@
-% Motion-correct RS001 resting-state BOLD with SPM, then save motion QC.
-% Run spm_startup and prepare_rs001_inputs first.
+% motion correct RS001 resting state BOLD with SPM, then save motion QC
+% run spm_startup to prepare_rs001_inputs
 
 projectRoot = fileparts(mfilename('fullpath'));
 workDir = fullfile(projectRoot, 'work', 'sub-RS001');
@@ -25,7 +25,7 @@ if ~isfile(sourceBold)
 end
 
 if ~isfile(meanFile) || ~isfile(rpFile)
-    % Keep the decompressed source separate from SPM-generated outputs.
+    %separating decompressed source from SPM generated outputs
     if ~isfile(realignBold)
         copyfile(sourceBold, realignBold);
     end
@@ -43,7 +43,7 @@ if ~isfile(meanFile) || ~isfile(rpFile)
     eflags.graphics = 0;
     spm_realign(scans, eflags);
 
-    rflags.which = [2 1]; % reslice every volume and write the mean image
+    rflags.which = [2 1]; %reslice every volume then write mean image
     rflags.interp = 4;
     rflags.wrap = [0 0 0];
     rflags.mask = 1;
@@ -87,4 +87,3 @@ legend({'pitch', 'roll', 'yaw'}, 'Location', 'best');
 grid on;
 qcFile = fullfile(projectRoot, 'results', 'RS001_motion_parameters.png');
 exportgraphics(fig, qcFile, 'Resolution', 150);
-fprintf('Motion plot saved to: %s\n', qcFile);
