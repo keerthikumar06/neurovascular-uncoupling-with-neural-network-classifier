@@ -10,28 +10,12 @@ The project asks whether a small, fixed set of temporal and frequency features c
 
 ## Dataset
 
-`ds005003` contains retrospective task-based and resting-state fMRI from patients with brain tumors, organized in BIDS. The dataset repository lists 42 participant folders and includes anatomical and functional MRI data; the exact usable sample depends on file completeness and quality checks. A published analysis of this dataset retained 29 glioma cases after exclusions and manually delineated tumor ROIs before mirroring them to the contralateral side. Do not assume expert-reviewed tumor masks are included in the public files; verify the files and ROI-labeling plan before modeling.
+`ds005003` contains retrospective task-based and resting-state fMRI from patients with brain tumors, organized in BIDS. The dataset repository lists 42 participant folders and includes anatomical and functional MRI data; the exact usable sample depends on file completeness and quality checks. A published analysis of this dataset retained 29 glioma cases after exclusions and manually delineated tumor ROIs before mirroring them to the contralateral side. 
 
 Dataset: [OpenNeuro ds005003](https://openneuro.org/datasets/ds005003) · [dataset repository](https://github.com/OpenNeuroDatasets/ds005003)
 
-## ROI plan: choose a label you can defend
+## ROI plan: 
 
-An anatomical atlas defines named brain regions. By itself it does **not** say which voxels are tumor-adjacent. Keep these two questions separate:
-
-1. **Preferred, if tumor masks can be obtained or reviewed:** Compare an ROI defined from the tumor mask (or a prespecified distance band around it) with its mirrored contralateral homologous ROI. Call the positive class `tumor-adjacent` only if the ROI rule actually defines adjacency.
-2. **Fallback, feasible with atlas ROIs and tumor laterality/location:** Compare predefined tumor-side atlas ROIs with their contralateral homologues. Label this `tumor-side` versus `contralateral`, **not** `tumor-adjacent`. A region on the tumor side may be far from the lesion.
-
-Use a small set of primary ROIs. Motor, language, visual, and somatosensory regions are reasonable atlas candidates only when the tumor location and ROI overlap make the comparison meaningful. Keep the rest exploratory. Register the atlas to each subject's anatomy, then into functional space, and visually inspect overlays; tumors can distort anatomy and registration.
-
-## DSP concepts demonstrated
-
-These three are the strongest class concepts because each has a distinct role in the analysis:
-
-1. **Fourier analysis (DFT/FFT and PSD):** Convert each ROI time series into frequency content. Estimate power in fixed low-frequency bands; PSD is more interpretable than raw FFT magnitude for comparing signal power.
-2. **Digital filtering / filter design (FIR or IIR):** Detrend and apply a documented temporal band-pass for the prespecified analysis. Show the frequency response and explain cutoff and edge-effect choices. Filtering cannot remove motion artifacts by itself.
-3. **Image processing:** Load 4D NIfTI data, map atlas/ROI masks into functional-image space, apply masks, and average the selected voxel time series. Verify spatial orientation, voxel dimensions, and mask alignment before extracting signals.
-
-**Time-frequency analysis** (spectrogram/STFT) is a strong optional extension and connects to the course's time-frequency unit. It is not an independent substitute for all three concepts above. Your existing FFT, PSD, and spectrogram work on RS001 is a useful single-subject prototype, not a classifier dataset.
 
 ## Analysis workflow
 
@@ -55,25 +39,9 @@ These three are the strongest class concepts because each has a distinct role in
 | `mean`, `std`, `variance`, `skew`, `kurtosis` | Temporal features from the regional time series |
 | `log_power_0.01_0.03`, `log_power_0.03_0.1` | Example prespecified band-power features; confirm frequency bands against sampling and analysis plan |
 
-Before training, the MATLAB/Python extraction workflow still needs to produce this table and document its preprocessing. Do not pool runs or multiply ROI rows and then describe them as independent patients.
-
 ## Classifier use
 
-Install the Python dependencies with `pip install -r requirements.txt`, then run:
 
-```bash
-python train_classifier.py roi_features.csv --out results
-```
-
-The script writes grouped out-of-fold predictions and summary metrics. Its output is only meaningful once valid ROI labels and features exist. With one subject (RS001), you can validate the signal-processing and visualization pipeline, but you cannot estimate generalization or train a meaningful patient-level classifier.
-
-## Scope to finish a course project
-
-Keep the deliverable focused: (1) reproducible DSP processing for a set of usable subjects, (2) a documented and visually checked paired ROI definition, (3) subject-level paired feature plots/statistics, and (4) the neural-network-versus-baseline comparison if there are enough labeled patients. If masks/registration or usable sample size block the classifier, report that constraint and present the single-subject pipeline as a pilot; do not quietly substitute an invalid label.
-
-## Potential project impact
-
-Quantify completed work rather than promising an accuracy result: number of subjects/runs processed, number of paired ROIs extracted, share of runs passing QC, reproducibility of feature extraction, and patient-held-out model performance with uncertainty. A reliable pipeline and leakage-safe evaluation are valuable outcomes even when the classifier is modest.
 
 ## References
 
