@@ -2,11 +2,11 @@
 
 An exploratory digital signal processing (DSP) and machine-learning project using the OpenNeuro `ds005003` retrospective task/rest fMRI dataset.
 
-## Why this question
+## Purpose
 
 fMRI does not directly measure neurons firing. It measures changes in blood oxygenation over time (the BOLD signal), which are related to neural activity through changes in blood flow and oxygen use. NVU is a disruption in that relationship: activity may occur, but the local blood-flow response may be weakened, delayed, or otherwise altered. Tumors can also change vessels, tissue, and signal quality, so BOLD differences have more than one possible explanation.
 
-The project asks whether a small, fixed set of temporal and frequency features can distinguish a prespecified tumor-side ROI from its within-patient comparison. The model can detect statistical patterns; it cannot identify the biological cause of those patterns.
+The classifier determines whether a small, fixed set of temporal and frequency features can distinguish a prespecified tumor-side ROI from its within-patient comparison. 
 
 ## Dataset
 
