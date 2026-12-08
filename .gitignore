@@ -4,3 +4,5 @@ __pycache__/
 atlases/*.nii*
 atlases/*.tar.*
 work/
+results/qc/
+results/motion/

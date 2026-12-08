@@ -36,7 +36,7 @@ For each participant and parcel, use the tumor laterality from the demographics 
 2. Register the T1 image to standard space and the functional image to the T1 image using a documented neuroimaging registration workflow.
 3. Transform each atlas parcel into the subject's functional space using nearest-neighbor interpolation for discrete labels, or a fixed probability threshold for probabilistic masks.
 4. Visually inspect overlays on anatomical and functional images for every participant. Record `pass/fail` and reason before feature extraction. Tumors can distort anatomy and registration.
-5. Require a predeclared minimum number of in-brain voxels in each ROI. Apply the same rule to both hemispheres and all subjects. Record voxel counts.
+5. Require at least 10 in-brain EPI voxels per ROI. Apply the same rule to both hemispheres, runs, and participants; record counts and flag smaller masks rather than silently treating them as valid.
 6. Extract each ROI's mean voxel time series for each resting run. Keep the two homologous ROIs and all runs from a participant linked by subject ID.
 
 ### Statistical and machine-learning unit

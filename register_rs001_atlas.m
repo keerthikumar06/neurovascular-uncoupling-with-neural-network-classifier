@@ -112,6 +112,29 @@ matlabbatch{1}.spm.spatial.coreg.estimate.eoptions.tol = ...
 matlabbatch{1}.spm.spatial.coreg.estimate.eoptions.fwhm = [7 7];
 spm_jobman('run', matlabbatch);
 
+% The estimate step updates spatial headers but does not resample the BOLD
+% voxels. Reslice every frame to the mean-EPI grid before voxelwise reading.
+Pbold = char(meanEpi, boldEpi);
+bflags.mask = 0;
+bflags.mean = 0;
+bflags.interp = 4;
+bflags.which = [1 0];
+bflags.wrap = [0 0 0];
+bflags.prefix = 'c';
+spm_reslice(Pbold, bflags);
+commonGridBold = fullfile(registrationDir, ...
+    'crsub-RS001_ses-1_task-rest_bold.nii');
+if ~isfile(commonGridBold)
+    error('Could not find BOLD resliced to the mean-EPI grid: %s', ...
+        commonGridBold);
+end
+Vcommon = spm_vol(commonGridBold);
+[sameGrid, gridMessage] = spm_check_orientations(Vcommon, false);
+if ~sameGrid
+    error('BOLD frames still do not share a voxel grid after reslicing: %s', ...
+        gridMessage);
+end
+
 %nearest neighbour interpolation preserves integer atlas labels
 P = char(meanEpi, nativeAtlas);
 rflags.mask = 0;
@@ -164,8 +187,7 @@ fprintf('\nCoregistered mean EPI: %s\n', meanEpi);
 fprintf('Subject-space atlas resliced to EPI: %s\n', atlasEpi);
 fprintf('Right-hemisphere candidate voxels: %d\n', nnz(rightMask));
 fprintf('Left-hemisphere candidate voxels: %d\n', nnz(leftMask));
-fprintf(['The EPI grid is about 3.9 x 3.9 x 4 mm, so its overlay will look blocky. ' ...
-    'Opening a higher-resolution T1 overlay for anatomy QC.\n']);
+fprintf(['The EPI grid is about 3.9 x 3.9 x 4 mm']);
 
 % Save the same atlas candidates on the native T1 grid for clearer review.
 % BOLD sampling will still use the lower-resolution EPI grid.

@@ -25,24 +25,29 @@ There are 32 locally mapped subjects (25 left-sided, 7 right-sided). Treat this 
 
 1. Check local subject files and laterality labels (`inventory_rest_scans.m`, `create_subject_labels.m`).
 2. Motion-correct each resting run, register the standard-space atlas through each subject's anatomy, and align it to that subject's BOLD reference. Visually check overlays before extracting any signals.
-3. Extract the mean ROI BOLD series and calculate predeclared temporal and spectral features.
+3. After visual registration QC, run `extract_rs001_features` for a 12-row RS001 pilot. Then generalize the script across eligible subjects/runs; extract ROI mean series and calculate predeclared temporal and spectral features.
 4. Make paired tumor-side/contralateral feature comparisons.
 5. Train and evaluate patient-grouped models, reporting uncertainty and the small, imbalanced sample.
 
-In MATLAB, set the Current Folder to this project and run `spm_startup`, `prepare_rs001_inputs`, and `inspect_registration_inputs`. Then run `realign_rs001` to motion-correct the first resting run and create a motion plot. Next, `register_rs001_atlas` segments the T1, maps the atlas into native anatomy, aligns the EPI, and opens a candidate-ROI overlay for manual review. These scripts use working copies under the ignored `work/` folder, leaving the source dataset unchanged. The Harvard-Oxford atlas is distributed by FSL; local atlas files and working images are excluded from Git.
+In MATLAB, set the Current Folder to this project and run `spm_startup`, `prepare_rs001_inputs`, and `inspect_registration_inputs`. Then run `realign_rs001` to motion-correct the first resting run and create a motion plot. Next, `register_rs001_atlas` segments the T1, maps the atlas into native anatomy, aligns the EPI, and opens a candidate-ROI overlay for manual review. After visual QC passes, run `extract_rs001_features` for the pilot table. These scripts use working copies under the ignored `work/` folder, leaving the source dataset unchanged. The Harvard-Oxford atlas is distributed by FSL; local atlas files and working images are excluded from Git.
 
 ## Feature table for the starter classifier
 
-[`train_classifier.py`](train_classifier.py) currently expects one row per ROI with these columns:
+[`extract_rs001_features.m`](extract_rs001_features.m) creates the first pilot table with one row per ROI hemisphere. It requires registration QC to pass first. `mean_raw_bold` is saved for description/QC but excluded from model inputs because absolute BOLD intensity depends on scanner scaling and receive-field bias. The classifier uses these columns:
 
 | Column | Meaning |
 |---|---|
 | `subject_id` | Patient grouping key; never a model input |
-| `label` | `1` tumor-side, `0` contralateral |
-| `mean`, `std`, `variance`, `skew`, `kurtosis` | Temporal features from the regional time series |
-| `log_power_0.01_0.03`, `log_power_0.03_0.1` | Example prespecified band-power features; confirm frequency bands against sampling and analysis plan |
+| `roi` | Parcel name; fit a separate model per parcel |
+| `hemisphere`, `tumor_side`, `label` | Hemisphere and paired label (`1` tumor-side, `0` contralateral); never model inputs |
+| `n_voxels`, `qc_status`, `TR_seconds` | Feature quality and acquisition metadata |
+| `mean_raw_bold`, `mean_psc` | Descriptive only; absolute mean intensity is excluded from the classifier |
+| `std_psc`, `variance_psc`, `skew_psc`, `kurtosis_psc` | Temporal features of detrended ROI percent-signal change |
+| `log_power_0.01_0.03`, `log_power_0.03_0.1` | Hann-windowed periodogram band powers; interpret low-frequency estimates cautiously for short scans |
 
 ## Classifier use
+
+After the RS001 overlay has been reviewed, run `run_cohort_feature_extraction` in MATLAB. It processes the valid resting runs sequentially, saves overlay PNGs under `results/qc/`, and writes feature rows marked `registration_qc=pending` plus `results/qc_review_manifest.csv`. Review each run's overlay and change the manifest status to `pass` or `fail`. Then run `python apply_qc_manifest.py` to create the QC-approved feature table, followed by `python train_classifier.py results/roi_features_all.csv`. The classifier fits separate patient-grouped models per parcel and compares the small neural network with logistic regression. Do not train on the RS001 pilot alone.
 
 
 
