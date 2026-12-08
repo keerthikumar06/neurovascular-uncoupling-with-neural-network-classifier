@@ -1,0 +1,33 @@
+subject_id,tumor_location_text,tumor_side
+sub-RS001,Rght frontal lobe,right
+sub-RS002,Left frontal lobe,left
+sub-RS003,Left basal ganglia / Left temporal lobe,left
+sub-RS004,Left frontal lobe,left
+sub-RS005,Left frontal lobe /Left frontal lobe,left
+sub-RS006,Left inferior frontal lobe,left
+sub-RS007,Left parieto-occipital,left
+sub-RS009,Left peri-trigonal area,left
+sub-RS010,Right peritrigonal area,right
+sub-RS011,Left frontotemporal,left
+sub-RS012,Left frontal lobe,left
+sub-RS013,Right frontal lobe,right
+sub-RS014,Left frontal/insular lobe,left
+sub-RS015,Left frontal lobe,left
+sub-RS016,Left insula,left
+sub-RS017,Left frontal lobe,left
+sub-RS018,Left frontal lobe,left
+sub-RS019,Right frontoparietal,right
+sub-RS020,Left temporal lobe,left
+sub-RS021,Left frontal lobe,left
+sub-RS022,Right frontal lobe,right
+sub-RS023,Left parietal/splenium,left
+sub-RS024,Left frontal lobe,left
+sub-RS027,Left temporal lobe,left
+sub-RS028,Left parietal lobe,left
+sub-RS029,Left frontal lobe,left
+sub-RS030,Right basal ganglia/thalamus,right
+sub-RS031,Left thalamus,left
+sub-RS032,Right temporal lobe,right
+sub-RS033,Left frontal lobe,left
+sub-RS034,Left temporal lobe,left
+sub-RS035,Left temporal lobe,left
