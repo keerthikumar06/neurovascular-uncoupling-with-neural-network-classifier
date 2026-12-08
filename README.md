@@ -19,15 +19,6 @@ Dataset: [OpenNeuro ds005003](https://openneuro.org/datasets/ds005003) · [datas
 
 ## Analysis workflow
 
-1. **Inventory and QC:** List subjects, runs, TR, number of volumes, missing files, and tumor-side information. Check the 4D shape and NIfTI metadata for RS001 before scaling up.
-2. **Preprocess consistently:** Discard initial volumes if justified, correct motion using a neuroimaging preprocessing tool, remove trends, and model motion nuisance effects. Record QC metrics and exclusion rules. Do not describe filtering as motion correction.
-3. **Define ROIs before looking at outcomes:** Pick the primary ROI set and paired comparison rule. Confirm atlas-to-subject-to-functional registration on overlays. Use tumor-distance rings only if a reliable tumor mask exists.
-4. **Extract regional signals:** Average voxel time series within each ROI, per run. Avoid using one whole-brain average as the main feature: it mixes distinct regions and can hide local differences. Retain whole-brain signal only as a clearly labeled QC/reference measure.
-5. **Filter and extract fixed features:** For each ROI/run, compute mean, standard deviation, variance, skewness, kurtosis, and prespecified spectral power features. If signals are z-scored or demeaned, explain why the raw mean is no longer meaningful. Treat runs from the same person as repeated measures, not independent people.
-6. **Compare paired ROIs:** First plot subject-level paired differences and summarize effect sizes. This makes the analysis interpretable before machine learning.
-7. **Train the approved neural network:** Use a small multilayer perceptron (one hidden layer) because the cohort is small. Compare it with logistic regression and a majority-class baseline. All ROIs and runs from one person must stay in the same cross-validation fold. Fit imputation/scaling only inside each training fold.
-8. **Report honestly:** Give the number of usable patients and ROIs, grouped out-of-fold balanced accuracy, ROC-AUC and F1 (where class balance allows), plus uncertainty across folds. Do not split individual ROIs randomly across train/test. Do not claim clinical performance.
-
 ## Feature table for the starter classifier
 
 [`train_classifier.py`](train_classifier.py) currently expects one row per ROI with these columns:
