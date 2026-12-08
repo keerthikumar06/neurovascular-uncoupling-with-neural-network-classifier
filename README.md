@@ -2,10 +2,6 @@
 
 An exploratory digital signal processing (DSP) and machine-learning project using the OpenNeuro `ds005003` retrospective task/rest fMRI dataset.
 
-> **Project question:** Do prespecified resting-state BOLD signal features differ between tumor-side regions and paired contralateral homologous regions in patients with brain tumors?
->
-> **Interpretation limit:** A difference in BOLD signal features is compatible with altered hemodynamics, but resting-state BOLD alone does not prove neurovascular uncoupling (NVU). This project is not a diagnostic tool.
-
 ## Why this question
 
 fMRI does not directly measure neurons firing. It measures changes in blood oxygenation over time (the BOLD signal), which are related to neural activity through changes in blood flow and oxygen use. NVU is a disruption in that relationship: activity may occur, but the local blood-flow response may be weakened, delayed, or otherwise altered. Tumors can also change vessels, tissue, and signal quality, so BOLD differences have more than one possible explanation.
