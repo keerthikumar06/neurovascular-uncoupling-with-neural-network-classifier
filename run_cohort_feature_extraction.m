@@ -15,17 +15,27 @@ if ~exist('spm', 'file')
     run(fullfile(projectRoot, 'spm_startup.m'));
 end
 
-inventory = readtable(fullfile(projectRoot, 'results', ...
-    'rest_scan_inventory.csv'), 'TextType', 'string');
+inventory = read_csv_preserving_headers(fullfile(projectRoot, 'results', ...
+    'rest_scan_inventory.csv'));
 inventory = inventory(inventory.status == "ok", :);
-laterality = readtable(fullfile(projectRoot, 'results', ...
-    'subject_tumor_laterality.csv'), 'TextType', 'string');
+laterality = read_csv_preserving_headers(fullfile(projectRoot, 'results', ...
+    'subject_tumor_laterality.csv'));
 atlasGz = fullfile(projectRoot, 'atlases', ...
     'HarvardOxford-cort-maxprob-thr25-2mm.nii.gz');
 subjectIDs = unique(inventory.subject_id, 'stable');
 
-featuresAll = table();
-qcManifest = table();
+featuresFile = fullfile(projectRoot, 'results', ...
+    'roi_features_all_pending_qc.csv');
+manifestFile = fullfile(projectRoot, 'results', 'qc_review_manifest.csv');
+if isfile(featuresFile), featuresAll = read_csv_preserving_headers(featuresFile);
+else, featuresAll = table(); end
+if isfile(manifestFile), qcManifest = read_manifest_csv(manifestFile);
+else, qcManifest = table(); end
+% Retry failed runs automatically; preserve completed runs as checkpoints.
+if ~isempty(qcManifest)
+    retry = qcManifest.registration_qc == "error";
+    qcManifest(retry,:) = [];
+end
 roiNames = ["IFG_triangularis"; "IFG_opercularis"; "Precentral"; ...
     "STG_posterior"; "Postcentral"; "Intracalcarine"];
 labelValues = [5; 6; 7; 10; 17; 24];
@@ -41,20 +51,48 @@ for si = 1:numel(subjectIDs)
     end
     tumorSide = sideRow.tumor_side(1);
     subjectRows = inventory(inventory.subject_id == subjectID, :);
-    anatomyDir = fullfile(workRoot, subjectID, 'anatomy');
+    subjectComplete = subject_is_checkpointed(subjectRows, subjectID, ...
+        qcManifest, featuresAll);
+    anatomyDir = char(fullfile(workRoot, subjectID, 'anatomy'));
     if ~isfolder(anatomyDir), mkdir(anatomyDir); end
 
-    anatGz = fullfile(dataRoot, subjectID, 'ses-1', 'anat', ...
-        subjectID + "_ses-1_T1w.nii.gz");
+    anatGz = char(fullfile(dataRoot, subjectID, 'ses-1', 'anat', ...
+        subjectID + "_ses-1_T1w.nii.gz"));
     t1File = ensure_unzipped(anatGz, anatomyDir);
     atlasFile = ensure_unzipped(atlasGz, anatomyDir);
-    [biasT1, nativeAtlas] = prepare_anatomy(t1File, atlasFile, anatomyDir);
+    try
+        [biasT1, nativeAtlas] = prepare_anatomy(t1File, atlasFile, anatomyDir);
+    catch ME
+        warning('Anatomy setup failed for %s: %s', subjectID, ME.message);
+        subjectRows = inventory(inventory.subject_id == subjectID, :);
+        for failedRi = 1:height(subjectRows)
+            failedRun = erase(erase(subjectRows.json_file(failedRi), ...
+                subjectID + "_"), '.json');
+            if run_is_checkpointed(subjectID, failedRun, qcManifest, featuresAll)
+                continue;
+            end
+            failRow = table(subjectID, failedRun, "", "", "error", ...
+                'VariableNames', {'subject_id','run_id','t1_overlay', ...
+                'epi_overlay','registration_qc'});
+            if isempty(qcManifest), qcManifest = failRow;
+            else, qcManifest = [qcManifest; failRow]; %#ok<AGROW>
+            end
+        end
+        continue;
+    end
 
     t1Overlay = fullfile(qcRoot, subjectID + "_T1_overlay.png");
-    if ~isfile(t1Overlay)
-        save_overlay(biasT1, ...
-            fullfile(anatomyDir, 'T1_ROI_right.nii'), ...
-            fullfile(anatomyDir, 'T1_ROI_left.nii'), t1Overlay);
+    % Recreate this image on every pass; older files may contain SPM's
+    % shared Graphics window captured from previous registrations.
+    save_overlay(biasT1, ...
+        fullfile(anatomyDir, 'T1_ROI_right.nii'), ...
+        fullfile(anatomyDir, 'T1_ROI_left.nii'), t1Overlay);
+    if subjectComplete
+        subjectWorkDir = char(fullfile(workRoot, subjectID));
+        if isfolder(subjectWorkDir), rmdir(subjectWorkDir, 's'); end
+        fprintf('Refreshed T1 overlay; feature runs already saved for %s.\n', ...
+            subjectID);
+        continue;
     end
 
     for ri = 1:height(subjectRows)
@@ -64,6 +102,13 @@ for si = 1:numel(subjectIDs)
         boldGz = replace(jsonPath, '.json', '.nii.gz');
         runID = erase(erase(jsonName, subjectID + "_"), '.json');
         fprintf('\n[%d/%d] %s %s\n', ri, height(subjectRows), subjectID, runID);
+
+        alreadySaved = run_is_checkpointed(subjectID, runID, ...
+            qcManifest, featuresAll);
+        if alreadySaved
+            fprintf('Skipping checkpointed run %s %s.\n', subjectID, runID);
+            continue;
+        end
 
         runDir = tempname(fullfile(workRoot, subjectID));
         mkdir(runDir);
@@ -89,6 +134,8 @@ for si = 1:numel(subjectIDs)
             else
                 qcManifest = [qcManifest; qcRow]; %#ok<AGROW>
             end
+            writetable(featuresAll, featuresFile);
+            writetable(qcManifest, manifestFile);
             completed = true;
         catch ME
             warning('Failed %s %s: %s', subjectID, runID, ME.message);
@@ -106,11 +153,13 @@ for si = 1:numel(subjectIDs)
             rmdir(runDir, 's');
         end
     end
+    if subject_is_checkpointed(subjectRows, subjectID, qcManifest, featuresAll)
+        subjectWorkDir = char(fullfile(workRoot, subjectID));
+        if isfolder(subjectWorkDir), rmdir(subjectWorkDir, 's'); end
+        fprintf('Cleared reusable anatomy cache for completed %s.\n', subjectID);
+    end
 end
 
-featuresFile = fullfile(projectRoot, 'results', ...
-    'roi_features_all_pending_qc.csv');
-manifestFile = fullfile(projectRoot, 'results', 'qc_review_manifest.csv');
 writetable(featuresAll, featuresFile);
 writetable(qcManifest, manifestFile);
 fprintf('\nSaved %d ROI rows to %s\n', height(featuresAll), featuresFile);
@@ -118,18 +167,99 @@ fprintf('Review overlay paths and set registration_qc to pass/fail in %s\n', ...
     manifestFile);
 end
 
+function T = read_csv_preserving_headers(fileName)
+T = readtable(fileName, 'TextType', 'string', ...
+    'VariableNamingRule', 'preserve');
+fid = fopen(fileName, 'r');
+if fid < 0, error('Could not open CSV header: %s', fileName); end
+cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
+header = fgetl(fid);
+headers = strsplit(header, ',');
+if numel(headers) ~= width(T)
+    error('CSV header has %d fields but table has %d columns: %s', ...
+        numel(headers), width(T), fileName);
+end
+T.Properties.VariableNames = headers;
+end
+
+function T = read_manifest_csv(fileName)
+% Parse the five-column QC manifest explicitly. readtable can mis-detect
+% extra columns for this small mixed-text CSV on some MATLAB installations.
+fid = fopen(fileName, 'r');
+if fid < 0, error('Could not open QC manifest: %s', fileName); end
+cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
+header = fgetl(fid);
+headers = strsplit(header, ',');
+expected = {'subject_id','run_id','t1_overlay','epi_overlay','registration_qc'};
+if ~isequal(headers, expected)
+    error('Unexpected QC manifest header in %s: %s', ...
+        fileName, strjoin(headers, ', '));
+end
+C = textscan(fid, '%q%q%q%q%q', 'Delimiter', ',', ...
+    'CollectOutput', false, 'ReturnOnError', false);
+if any(cellfun(@numel, C) ~= numel(C{1}))
+    error('QC manifest rows do not contain exactly five fields: %s', fileName);
+end
+T = table(string(C{1}), string(C{2}), string(C{3}), string(C{4}), ...
+    string(C{5}), 'VariableNames', expected);
+end
+
+function done = subject_is_checkpointed(subjectRows, subjectID, manifest, features)
+done = height(subjectRows) > 0;
+for k = 1:height(subjectRows)
+    runID = erase(erase(subjectRows.json_file(k), subjectID + "_"), '.json');
+    if ~run_is_checkpointed(subjectID, runID, manifest, features)
+        done = false;
+        return;
+    end
+end
+end
+
+function done = run_is_checkpointed(subjectID, runID, manifest, features)
+done = ~isempty(manifest) && any(manifest.subject_id == subjectID & ...
+    manifest.run_id == runID & manifest.registration_qc ~= "error") && ...
+    ~isempty(features) && any(features.subject_id == subjectID & ...
+    features.run_id == runID);
+end
+
 function niiFile = ensure_unzipped(gzFile, outDir)
+%MATLAB string paths are convenient in the cohort table, but SPM expects
+%character vectors/cellstr for image filenames.
+gzFile = char(gzFile);
+outDir = char(outDir);
 if ~isfile(gzFile)
     error('Missing compressed image: %s', gzFile);
 end
 [~, baseName] = fileparts(gzFile); %.nii.gz -> baseName includes .nii
 niiFile = fullfile(outDir, baseName);
-if ~isfile(niiFile)
+niiInfo = dir(niiFile);
+validNifti = false;
+if ~isempty(niiInfo) && niiInfo.bytes > 0
+    try
+        validate_nifti(niiFile);
+        validNifti = true;
+    catch
+        validNifti = false;
+    end
+end
+if ~validNifti
+    if isfile(niiFile), delete(niiFile); end
     gunzip(gzFile, outDir);
+    validate_nifti(niiFile); % catch truncated data, not only a valid header
 end
 end
 
+function validate_nifti(fileName)
+V = spm_vol(fileName);
+if isempty(V), error('No image volumes found in %s.', fileName); end
+% Read the final volume so truncated compressed/decompressed files are caught.
+spm_read_vols(V(end));
+end
+
 function [biasT1, nativeAtlas] = prepare_anatomy(t1File, atlasFile, anatomyDir)
+t1File = char(t1File);
+atlasFile = char(atlasFile);
+anatomyDir = char(anatomyDir);
 [~, t1Base] = fileparts(t1File);
 t1Base = char(t1Base);
 inverseDef = fullfile(anatomyDir, ['iy_' t1Base '.nii']);
@@ -137,7 +267,24 @@ biasT1 = fullfile(anatomyDir, ['m' t1Base '.nii']);
 nativeAtlas = fullfile(anatomyDir, ...
     'native_HarvardOxford-cort-maxprob-thr25-2mm.nii');
 
-if ~isfile(inverseDef) || ~isfile(biasT1)
+% Disk exhaustion during an earlier run can leave nonempty but unreadable
+% NIfTI outputs. Remove those so SPM regenerates them from the source T1.
+for checkFile = {biasT1, inverseDef, nativeAtlas}
+    if isfile(checkFile{1})
+        try
+            validate_nifti(checkFile{1});
+        catch
+            delete(checkFile{1});
+        end
+    end
+end
+
+% The inverse deformation is needed only until the atlas has been warped.
+% Avoid re-segmenting completed subjects when that large intermediate is
+% removed after atlas creation.
+needsSegmentation = ~isfile(biasT1) || ...
+    (~isfile(nativeAtlas) && ~isfile(inverseDef));
+if needsSegmentation
     tpm = fullfile(spm('dir'), 'tpm', 'TPM.nii');
     ngaus = [1 1 2 3 4 2];
     batch = {};
@@ -152,14 +299,17 @@ if ~isfile(inverseDef) || ~isfile(biasT1)
         batch{1}.spm.spatial.preproc.tissue(c).native = [0 0];
         batch{1}.spm.spatial.preproc.tissue(c).warped = [0 0];
     end
-    batch{1}.spm.spatial.preproc.warp.write = [1 1];
+    batch{1}.spm.spatial.preproc.warp.write = [1 0];
     spm_jobman('run', batch);
 end
-if ~isfile(inverseDef) || ~isfile(biasT1)
+if needsSegmentation && (~isfile(inverseDef) || ~isfile(biasT1))
     error('Segmentation outputs missing for %s.', t1File);
 end
 
 if ~isfile(nativeAtlas)
+    if ~isfile(inverseDef)
+        error('Inverse deformation missing before atlas warp for %s.', t1File);
+    end
     batch = {};
     batch{1}.spm.util.defs.comp{1}.def = {inverseDef};
     batch{1}.spm.util.defs.out{1}.pull.fnames = {atlasFile};
@@ -172,6 +322,9 @@ if ~isfile(nativeAtlas)
 end
 if ~isfile(nativeAtlas)
     error('Native-space atlas missing for %s.', t1File);
+end
+if isfile(inverseDef)
+    delete(inverseDef);
 end
 
 %bilateral high-resolution QC masks from the atlas label map
@@ -192,6 +345,13 @@ end
 function features = process_run(subjectID, runID, tumorSide, boldGz, ...
     jsonPath, nativeAtlas, biasT1, runDir, qcRoot, motionRoot, ...
     roiNames, labelValues)
+boldGz = char(boldGz);
+jsonPath = char(jsonPath);
+nativeAtlas = char(nativeAtlas);
+biasT1 = char(biasT1);
+runDir = char(runDir);
+qcRoot = char(qcRoot);
+motionRoot = char(motionRoot);
 boldFile = ensure_unzipped(boldGz, runDir);
 [~, boldBase] = fileparts(boldFile);
 boldBase = char(boldBase);
@@ -222,16 +382,20 @@ boldCoreg = fullfile(runDir, ['coreg_' boldBase '.nii']);
 copyfile(meanSource, meanEpi, 'f');
 copyfile(boldSource, boldCoreg, 'f');
 
-batch = {};
-batch{1}.spm.spatial.coreg.estimate.ref = {biasT1};
-batch{1}.spm.spatial.coreg.estimate.source = {meanEpi};
-batch{1}.spm.spatial.coreg.estimate.other = {boldCoreg};
-batch{1}.spm.spatial.coreg.estimate.eoptions.cost_fun = 'nmi';
-batch{1}.spm.spatial.coreg.estimate.eoptions.sep = [4 2];
-batch{1}.spm.spatial.coreg.estimate.eoptions.tol = ...
-    [0.02 0.02 0.02 0.001 0.001 0.001 0.01 0.01 0.01 0.001 0.001 0.001];
-batch{1}.spm.spatial.coreg.estimate.eoptions.fwhm = [7 7];
-spm_jobman('run', batch);
+% Run coregistration without SPM's interactive display. MATLAB R2025b's
+% graphics API is incompatible with SPM25's display_results zoom call.
+cflags = spm_get_defaults('coreg.estimate');
+cflags.cost_fun = 'nmi'; cflags.sep = [4 2];
+cflags.tol = [0.02 0.02 0.02 0.001 0.001 0.001 ...
+    0.01 0.01 0.01 0.001 0.001 0.001];
+cflags.fwhm = [7 7]; cflags.graphics = 0;
+x = spm_coreg(biasT1, meanEpi, cflags);
+Mcoreg = spm_matrix(x);
+coregFiles = spm_select('expand', {meanEpi; boldCoreg});
+for cj = 1:numel(coregFiles)
+    oldMat = spm_get_space(coregFiles{cj});
+    spm_get_space(coregFiles{cj}, Mcoreg\oldMat);
+end
 
 Pbold = char(meanEpi, boldCoreg);
 bflags.mask = 0; bflags.mean = 0; bflags.interp = 4;
@@ -378,13 +542,42 @@ spm_write_vol(Vo,uint8(mask));
 end
 
 function save_overlay(background,rightFile,leftFile,pngFile)
-fig = spm_figure('GetWin','Graphics');
-set(fig,'Units','pixels','Position',[100 100 1100 850]);
-clear global st
-h = spm_orthviews('Image',background,[0.02 0.02 0.96 0.90],fig);
-spm_orthviews('AddColouredImage',h,rightFile,[1 0 0]);
-spm_orthviews('AddColouredImage',h,leftFile,[0 0.4 1]);
-spm_orthviews('Reposition',[0 -20 30]);
-drawnow;
+background = char(background);
+rightFile = char(rightFile);
+leftFile = char(leftFile);
+pngFile = char(pngFile);
+% Use same-grid voxel arrays directly. SPM orthviews can fail on some
+% subject headers even when reslicing and ROI extraction are valid.
+V = spm_vol(background); B = spm_read_vols(V);
+R = spm_read_vols(spm_vol(rightFile)) > 0;
+L = spm_read_vols(spm_vol(leftFile)) > 0;
+if ~isequal(size(B),size(R),size(L))
+    error('Overlay images do not share a voxel grid: %s', background);
+end
+B(~isfinite(B)) = 0;
+positive = sort(B(B > 0));
+if isempty(positive)
+    lim = [min(B(:)) max(B(:))];
+else
+    lim = [positive(max(1,round(0.02*numel(positive)))), ...
+        positive(max(1,round(0.98*numel(positive))))];
+end
+G = min(max((B-lim(1))./(lim(2)-lim(1)+eps),0),1);
+xyz = round(V.mat \ [0; 0; 0; 1]); xyz = xyz(1:3)';
+xyz = max([1 1 1], min(xyz, size(B)));
+fig = figure('Visible','off','Color','w','Position',[100 100 1200 900]);
+cleanup = onCleanup(@() close(fig)); %#ok<NASGU>
+tiledlayout(fig,2,2,'Padding','compact','TileSpacing','compact');
+planes = {G(:,:,xyz(3)), squeeze(G(:,xyz(2),:))', squeeze(G(xyz(1),:,:))'};
+rplanes = {R(:,:,xyz(3)), squeeze(R(:,xyz(2),:))', squeeze(R(xyz(1),:,:))'};
+lplanes = {L(:,:,xyz(3)), squeeze(L(:,xyz(2),:))', squeeze(L(xyz(1),:,:))'};
+titles = {'Axial','Coronal','Sagittal'};
+for k = 1:3
+    rgb = repmat(planes{k},1,1,3);
+    rgb(:,:,1) = max(rgb(:,:,1), 0.9*double(rplanes{k}));
+    rgb(:,:,2) = max(rgb(:,:,2), 0.35*double(lplanes{k}));
+    rgb(:,:,3) = max(rgb(:,:,3), double(lplanes{k}));
+    nexttile; image(rgb); axis image off; title(titles{k});
+end
 exportgraphics(fig,pngFile,'Resolution',120);
 end

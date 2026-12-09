@@ -1,0 +1,13 @@
+roi,model,patients,paired_rows,accuracy,balanced_accuracy,f1,roc_auc,warning
+IFG_opercularis,logistic_regression,32,122,0.48360655737704916,0.48360655737704916,0.47058823529411764,0.5264713786616501,Exploratory only; patient is the independent unit.
+IFG_opercularis,neural_network,32,122,0.5081967213114754,0.5081967213114754,0.3877551020408163,0.5228433216877183,Exploratory only; patient is the independent unit.
+IFG_triangularis,logistic_regression,32,122,0.4672131147540984,0.4672131147540983,0.5185185185185185,0.4794410104810535,Exploratory only; patient is the independent unit.
+IFG_triangularis,neural_network,32,122,0.47540983606557374,0.47540983606557374,0.3191489361702128,0.5104810534802473,Exploratory only; patient is the independent unit.
+Intracalcarine,logistic_regression,32,122,0.4918032786885246,0.4918032786885246,0.43636363636363634,0.4660037624294544,Exploratory only; patient is the independent unit.
+Intracalcarine,neural_network,32,122,0.5163934426229508,0.5163934426229508,0.3655913978494624,0.4780972856758936,Exploratory only; patient is the independent unit.
+Postcentral,logistic_regression,32,122,0.5491803278688525,0.5491803278688525,0.56,0.5401773716742811,Exploratory only; patient is the independent unit.
+Postcentral,neural_network,32,122,0.5163934426229508,0.5163934426229508,0.3917525773195876,0.5329212577264177,Exploratory only; patient is the independent unit.
+Precentral,logistic_regression,32,122,0.5327868852459017,0.5327868852459017,0.5210084033613446,0.5374899220639613,Exploratory only; patient is the independent unit.
+Precentral,neural_network,32,122,0.5573770491803278,0.5573770491803278,0.41304347826086957,0.570545552270895,Exploratory only; patient is the independent unit.
+STG_posterior,logistic_regression,32,122,0.5327868852459017,0.5327868852459017,0.5365853658536586,0.5307712980381618,Exploratory only; patient is the independent unit.
+STG_posterior,neural_network,32,122,0.5327868852459017,0.5327868852459017,0.3595505617977528,0.5233808116097823,Exploratory only; patient is the independent unit.
