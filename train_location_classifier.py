@@ -14,10 +14,12 @@ import numpy as np
 import pandas as pd
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GridSearchCV, StratifiedKFold
 from sklearn.metrics import (accuracy_score, balanced_accuracy_score,
                              f1_score, roc_auc_score)
 from sklearn.model_selection import StratifiedGroupKFold, cross_val_predict
 from sklearn.neural_network import MLPClassifier
+from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -159,6 +161,62 @@ def main() -> None:
         } for sid, group, label, prob, pred in zip(
             dataset.subject_id, dataset.location_group, y, probabilities, predictions
         ))
+
+    # Nested patient-level CV for KNN: select k and voting rule using only each
+    # outer training fold, then predict its held-out patients.
+    knn_probabilities = np.full(len(y), np.nan)
+    selected_ks = []
+    outer_splits = list(cv.split(X_model, y, groups))
+    for fold, (train_idx, test_idx) in enumerate(outer_splits):
+        knn_pipe = make_pipeline(
+            SimpleImputer(strategy="median"),
+            StandardScaler(),
+            KNeighborsClassifier(metric="minkowski", p=2),
+        )
+        inner_cv = StratifiedKFold(n_splits=3, shuffle=True,
+                                   random_state=100 + fold)
+        search = GridSearchCV(
+            knn_pipe,
+            param_grid={
+                "kneighborsclassifier__n_neighbors": [3, 5, 7, 9],
+                "kneighborsclassifier__weights": ["uniform", "distance"],
+            },
+            scoring="balanced_accuracy",
+            cv=inner_cv,
+            refit=True,
+        )
+        search.fit(X_model.iloc[train_idx], y[train_idx])
+        knn_probabilities[test_idx] = search.best_estimator_.predict_proba(
+            X_model.iloc[test_idx]
+        )[:, list(search.best_estimator_.classes_).index(1)]
+        selected_ks.append(search.best_params_[
+            "kneighborsclassifier__n_neighbors"])
+    knn_predictions = (knn_probabilities >= 0.5).astype(int)
+    metric_rows.append({
+        "model": "knn_nested_cv",
+        "patients": len(dataset),
+        "frontal_involving": int((y == 1).sum()),
+        "temporal_parietal_occipital": int((y == 0).sum()),
+        "features": len(feature_cols),
+        "accuracy": accuracy_score(y, knn_predictions),
+        "balanced_accuracy": balanced_accuracy_score(y, knn_predictions),
+        "f1": f1_score(y, knn_predictions, zero_division=0),
+        "roc_auc": roc_auc_score(y, knn_probabilities),
+        "cv": "5-fold outer, 3-fold inner, patient-level",
+        "selected_k_median": int(np.median(selected_ks)),
+        "warning": "Exploratory only; 29-patient sample, no external validation.",
+    })
+    prediction_rows.extend({
+        "subject_id": sid,
+        "true_location_group": group,
+        "true_label": int(label),
+        "model": "knn_nested_cv",
+        "predicted_probability_frontal": float(prob),
+        "predicted_label": int(pred),
+    } for sid, group, label, prob, pred in zip(
+        dataset.subject_id, dataset.location_group, y,
+        knn_probabilities, knn_predictions
+    ))
 
     metrics = pd.DataFrame(metric_rows)
     metrics.to_csv(args.out / "metrics.csv", index=False)
