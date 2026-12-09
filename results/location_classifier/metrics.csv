@@ -1,0 +1,4 @@
+model,patients,frontal_involving,temporal_parietal_occipital,features,accuracy,balanced_accuracy,f1,roc_auc,cv,warning
+majority_baseline,29,16,13,18,0.5517241379310345,0.5,0.7111111111111111,0.5,"5-fold stratified, patient-level","Exploratory only; 29-patient sample, no external validation."
+logistic_regression,29,16,13,18,0.5862068965517241,0.5889423076923077,0.6,0.5721153846153846,"5-fold stratified, patient-level","Exploratory only; 29-patient sample, no external validation."
+neural_network,29,16,13,18,0.5517241379310345,0.5649038461538461,0.5185185185185185,0.49759615384615385,"5-fold stratified, patient-level","Exploratory only; 29-patient sample, no external validation."
