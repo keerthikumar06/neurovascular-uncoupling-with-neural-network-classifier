@@ -16,9 +16,10 @@ FEATURES = [
     ("log_power_0.01_0.03", "Log power: 0.01–0.03 Hz"),
     ("log_power_0.03_0.1", "Log power: 0.03–0.10 Hz"),
 ]
-WIDTH, HEIGHT = 1100, 700
+WIDTH, HEIGHT = 1100, 740
 LEFT, RIGHT = 320, 70
-TOP, BOTTOM = 105, 75
+# Reserve a separate strip below the x-axis for the legend.
+TOP, BOTTOM = 105, 130
 
 
 def main() -> None:
@@ -89,11 +90,13 @@ def main() -> None:
                 pieces.append(f'<line x1="{x(ci_high):.1f}" y1="{y-7:.1f}" x2="{x(ci_high):.1f}" y2="{y+7:.1f}" stroke="#b42318" stroke-width="2"/>')
                 pieces.append(f'<path d="M {x(mean):.1f} {y-8:.1f} L {x(mean)+8:.1f} {y:.1f} L {x(mean):.1f} {y+8:.1f} L {x(mean)-8:.1f} {y:.1f} Z" fill="#b42318" stroke="white" stroke-width="1"/>')
             pieces.append(f'<line x1="{plot_left}" y1="{plot_top + band*(i+1):.1f}" x2="{plot_right}" y2="{plot_top + band*(i+1):.1f}" stroke="#f2f4f7"/>')
+        legend_y = HEIGHT - 45
         pieces.extend([
             f'<line x1="{plot_left}" y1="{plot_bottom}" x2="{plot_right}" y2="{plot_bottom}" stroke="#667085"/>',
-            f'<text x="{(plot_left+plot_right)/2}" y="{HEIGHT-20}" text-anchor="middle" class="small">Feature difference (zero line = no average side difference)</text>',
-            f'<circle cx="{plot_right-245}" cy="{HEIGHT-52}" r="4" fill="#168aad" fill-opacity="0.55"/><text x="{plot_right-233}" y="{HEIGHT-47}" class="axis">participants</text>',
-            f'<path d="M {plot_right-112} {HEIGHT-60} l 8 8 -8 8 -8 -8 Z" fill="#b42318"/><text x="{plot_right-98}" y="{HEIGHT-47}" class="axis">mean and 95% bootstrap CI</text>',
+            f'<text x="{(plot_left+plot_right)/2}" y="{plot_bottom+55}" text-anchor="middle" class="small">Feature difference (zero line = no average side difference)</text>',
+            # Centered legend in its own reserved strip, well below tick labels.
+            f'<circle cx="{WIDTH/2-155}" cy="{legend_y}" r="5" fill="#168aad" fill-opacity="0.55"/><text x="{WIDTH/2-142}" y="{legend_y+5}" class="axis">participants</text>',
+            f'<line x1="{WIDTH/2+20}" y1="{legend_y}" x2="{WIDTH/2+56}" y2="{legend_y}" stroke="#b42318" stroke-width="3"/><path d="M {WIDTH/2+38} {legend_y-8} l 8 8 -8 8 -8 -8 Z" fill="#b42318"/><text x="{WIDTH/2+66}" y="{legend_y+5}" class="axis">mean and 95% bootstrap CI</text>',
             '<text x="320" y="95" class="axis">← lower on tumor side</text>',
             f'<text x="{plot_right}" y="95" text-anchor="end" class="axis">higher on tumor side →</text>',
             '</svg>',
